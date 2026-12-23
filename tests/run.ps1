@@ -1,5 +1,5 @@
 # Haqiqiy Windows'da (GitHub Actions) tekshiruv
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue'
 $root = Split-Path $PSScriptRoot -Parent; $fail = 0
 function Check([bool]$ok, [string]$n) { if ($ok) { Write-Host "OK    $n" -ForegroundColor Green } else { Write-Host "XATO  $n" -ForegroundColor Red; $script:fail++ } }
 foreach ($f in Get-ChildItem "$root\src\*.ps1") {
@@ -11,9 +11,10 @@ $t = "$w\USTA & sinov"; New-Item -ItemType Directory $t -Force | Out-Null; Copy-
 $bat = "$t\USTA.bat"
 function Run([string]$mod, [string[]]$ans, [string]$arg = '') {
     $af = "$w\javob.txt"; Set-Content -LiteralPath $af -Value $ans -Encoding UTF8
+    $env:T_BAT = $bat; $env:T_MOD = $mod; $env:T_ARG = $arg; $env:T_ANS = $af
     # Tashqi dastur xato oqimiga yozsa, tekshiruv to'xtab qolmasin
     $ErrorActionPreference = 'Continue'
-    $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\harness.ps1" -Bat $bat -Mod $mod -Arg $arg -AnswerFile $af 2>&1 | Out-String
+    $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\harness.ps1" 2>&1 | Out-String
     $script:code = $LASTEXITCODE; $script:out = $o
     if ($script:code -ne 0 -or $o -match 'CategoryInfo|FullyQualifiedErrorId') { Write-Host $o }
 }

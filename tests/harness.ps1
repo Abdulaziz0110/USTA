@@ -1,5 +1,5 @@
 # Bitta modulni oldindan berilgan javoblar bilan yuritadi (tests/run.ps1 chaqiradi)
-param([string]$Bat, [string]$Mod, [string]$Arg, [string]$AnswerFile)
+$Bat = $env:T_BAT; $Mod = $env:T_MOD; $Arg = $env:T_ARG; $AnswerFile = $env:T_ANS
 $env:USTA_BAT = $Bat; $env:USTA_HOME = (Split-Path $Bat -Parent) + '\'; $env:USTA_MOD = $Mod; $env:USTA_ARG = $Arg; $env:USTA_NOUPDATE = '1'
 $global:Ans = New-Object System.Collections.Queue
 if ($AnswerFile) { foreach ($x in (Get-Content -LiteralPath $AnswerFile -Encoding UTF8)) { $global:Ans.Enqueue($x) } }
