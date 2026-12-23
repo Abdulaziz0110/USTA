@@ -23,7 +23,10 @@ Run 'menu' @('0'); Check ($code -eq 0 -and $out -match 'TEZ YORDAM') 'bosh menyu
 foreach ($m in 'internet', 'printer', 'tezkor', 'tiklash', 'quvvat', 'zaxira', 'fleshka', 'tozalash', 'dasturlar', 'himoya', 'yangi-pc', 'test', 'masofa', 'tezlash', 'fayllar') {
     Run $m @('0'); Check ($code -eq 0 -and $out -notmatch 'FullyQualifiedErrorId') "menyu $m"
 }
-Run 'diag' @('0', '') 'Modullar'; Check ($code -eq 0 -and $out -match 'Natija:') 'qurilma tekshiruvi'
+Run 'diag' @('0', '', '') 'Modullar'; Check ($code -eq 0 -and $out -match 'Natija:') 'qurilma tekshiruvi'
+Run 'diag' @('', '') 'Pasport'; Check ($code -eq 0 -and $out -match 'Natija:') 'pasport'
+Run 'avto' @('1', '0'); Check ($code -eq 0 -and $out -match '\[5/5\]' -and $out -notmatch 'FullyQualifiedErrorId') 'bir tugmada xizmat'
+Run 'tezlash' @('1', '0', '1', '1', '1', '1', '', '2', '', '0'); Check ($code -eq 0 -and $out -match 'Eski holat qaytarildi' -and $out -notmatch 'FullyQualifiedErrorId') 'tezlashtirish va qaytarish'
 # --- fayllar ---
 $cy = [string][char]0x0422 + [char]0x045E + [char]0x0439; $s = "$w\manba"
 New-Item -ItemType Directory "$s\$cy 1\ichki", "$s\b", "$s\AppData" -Force | Out-Null
@@ -60,5 +63,31 @@ if (Test-Path -LiteralPath $bf) { Check ((Get-FileHash -LiteralPath $bf).Hash -e
 # --- launcher: haqiqiy cmd orqali, yo'lida bo'sh joy va & bor ---
 $o2 = cmd.exe /c "echo 0| `"$bat`" admin" 2>&1 | Out-String
 Check ($o2 -match 'TEZ YORDAM') 'USTA.bat ishga tushdi'
+# --- internetga bog'liq sinovlar: yiqilsa faqat ogohlantiradi ---
+function Warn([bool]$ok, [string]$n) { if ($ok) { Write-Host "OK    $n" -ForegroundColor Green } else { Write-Host "OGOH  $n"; Write-Host "::warning::$n"; Write-Host $script:out } }
+Run 'dasturlar' @('2', '3', '', '0')
+$rd = Get-ChildItem "$t\USTA_data\tools\portable\RustDesk" -Filter 'rustdesk-*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+Warn ([bool]$rd) "RustDesk yuklandi $($rd.Name)"
+if ($rd) { Write-Host "      imzo: $((Get-AuthenticodeSignature $rd.FullName).Status)" }
+choco install winrar -y --no-progress | Out-Null
+if (Test-Path "$env:ProgramFiles\WinRAR\Rar.exe") {
+    Rename-Item "$env:ProgramFiles\7-Zip" '7-Zip_x'
+    Run 'fayllar' @('1', $s, "$w\natija_rar", '0', '', '0')
+    $rz = (Get-ChildItem "$w\natija_rar" -Directory | Select-Object -First 1).FullName + '\Zip'
+    $l = & "$env:ProgramFiles\WinRAR\Rar.exe" lb -r "$rz\01_Rasmlar.rar"
+    Warn ($out -match 'TAYYOR' -and @($l | Where-Object { $_ -match 'rasm\.jpg' }).Count -eq 2) 'WinRAR bilan arxivlash'
+    Run 'fayllar' @('5', $rz, '', '0'); Warn ($out -match 'BUTUN' -and $out -notmatch 'BUZUQ') 'WinRAR arxiv tekshiruvi'
+    Rename-Item "$env:ProgramFiles\7-Zip_x" '7-Zip'
+} else { $script:out = ''; Warn $false "WinRAR o'rnatilmadi, sinalmadi" }
+$lv = $null; try { $lv = Invoke-RestMethod 'https://github.com/Abdulaziz0110/USTA/releases/latest/download/version.json' } catch {}
+if ($lv) {
+    if ($lv -is [string]) { $lv = $lv | ConvertFrom-Json }
+    New-Item -ItemType Directory "$w\eski" | Out-Null
+    [IO.File]::WriteAllText("$w\eski\USTA.bat", ([IO.File]::ReadAllText($bat) -replace '\$UstaVersion = \d+', '$UstaVersion = 1'))
+    $env:USTA_NOUPDATE = ''
+    $script:out = cmd.exe /c "echo 0| `"$w\eski\USTA.bat`" admin" 2>&1 | Out-String
+    $env:USTA_NOUPDATE = '1'
+    Warn ((Get-FileHash "$w\eski\USTA.bat").Hash -ieq $lv.sha256 -and (Test-Path "$w\eski\USTA.bat.old")) "o'zini yangilash (1 -> $($lv.version))"
+}
 if ($fail) { Write-Host "$fail ta xato" -ForegroundColor Red; exit 1 }
 Write-Host 'HAMMASI OK' -ForegroundColor Green; exit 0
