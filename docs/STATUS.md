@@ -1,5 +1,5 @@
 # Holat
-- Tekshirilgan (Linux): grammatika, funksiya nomlari, ASCII/CRLF, 7-Zip ro'yxat/bo'lak/butunlik buyruqlari.
-- Haqiqiy Windows'da hali ishga tushirilmagan. `tests/run.ps1` GitHub Actions'da Windows'da yuradi.
-- Qo'lda sinash kerak: RustDesk o'rnatish va ulanish, WinRAR bilan arxivlash, Windows 8 32-bit, printer, qurilma testlari.
-- Ochiq repoga kirmaydi: tools/shaxsiy (kassa, recorder, PultServer).
+- Windows Server 2025, PowerShell 5.1 (GitHub Actions) da har push'da sinaladi: `tests/run.ps1`. Sinov yiqilsa Release chiqmaydi.
+- Sinalmagan: Windows 8 / 32-bit / PowerShell 3, RustDesk o'rnatish va ulanish, UAC oynasi, printer, qurilma testlari, real virusli fleshka.
+- Versiya = GitHub run number. `chiqarish.yml` nomini o'zgartirmang.
+- Ochiq repoga kirmaydi: tools/shaxsiy.
