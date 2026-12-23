@@ -26,7 +26,14 @@ foreach ($m in 'internet', 'printer', 'tezkor', 'tiklash', 'quvvat', 'zaxira', '
 Run 'diag' @('0', '', '') 'Modullar'; Check ($code -eq 0 -and $out -match 'Natija:') 'qurilma tekshiruvi'
 Run 'diag' @('', '') 'Pasport'; Check ($code -eq 0 -and $out -match 'Natija:') 'pasport'
 Run 'avto' @('1', '0'); Check ($code -eq 0 -and $out -match '\[5/5\]' -and $out -notmatch 'FullyQualifiedErrorId') 'bir tugmada xizmat'
-Run 'tezlash' @('1', '0', '1', '1', '1', '1', '', '2', '', '0'); Check ($code -eq 0 -and $out -match 'Eski holat qaytarildi' -and $out -notmatch 'FullyQualifiedErrorId') 'tezlashtirish va qaytarish'
+Set-Service SysMain -StartupType Automatic -ErrorAction SilentlyContinue
+$mode = { (@(Get-CimInstance Win32_Service | Where-Object { $_.Name -in 'WSearch', 'SysMain' } | Sort-Object Name | ForEach-Object { $_.Name + '=' + $_.StartMode })) -join ' ' }
+$m0 = & $mode; $q = @(Get-CimInstance Win32_Service | Where-Object { $_.Name -in 'WSearch', 'SysMain' -and $_.StartMode -ne 'Disabled' }).Count
+$pl = (powercfg /getactivescheme) -join ''
+Run 'tezlash' (@('1', '0', '1') + @('1') * $q + @('1', '', '0')); $m1 = & $mode
+Check ($code -eq 0 -and ($q -eq 0 -or $m1 -ne $m0)) "tezlashtirish ($m0 -> $m1)"
+Run 'tezlash' @('2', '', '0')
+Check ($out -match 'Eski holat qaytarildi' -and (& $mode) -eq $m0 -and ((powercfg /getactivescheme) -join '') -eq $pl) 'eski holatga qaytarish'
 # --- fayllar ---
 $cy = [string][char]0x0422 + [char]0x045E + [char]0x0439; $s = "$w\manba"
 New-Item -ItemType Directory "$s\$cy 1\ichki", "$s\b", "$s\AppData" -Force | Out-Null
