@@ -1,0 +1,3 @@
+- Hamma vosita bitta USTA.bat ichida
+- Masofadan ulanish, takror fayllarni topish va arxivni tekshirish qo'shildi
+- Bir tugmada xizmat bo'limi qo'shildi

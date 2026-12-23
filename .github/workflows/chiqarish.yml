@@ -1,0 +1,32 @@
+name: USTA
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: usta-${{ github.ref }}
+jobs:
+  usta:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Yig'ish
+        run: python build.py ${{ github.run_number }}
+      - name: Statik tekshiruv
+        run: |
+          pip install tree-sitter tree-sitter-powershell
+          python tests/static.py
+      - name: Windows sinovi
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\run.ps1
+      - uses: actions/upload-artifact@v4
+        with: { name: USTA, path: dist }
+      - name: Release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "v${{ github.run_number }}" dist/USTA.bat dist/version.json --title "USTA ${{ github.run_number }}" --notes-file YANGILIK.md --latest

@@ -1,0 +1,63 @@
+# Haqiqiy Windows'da (GitHub Actions) tekshiruv
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent; $fail = 0
+function Check([bool]$ok, [string]$n) { if ($ok) { Write-Host "OK    $n" -ForegroundColor Green } else { Write-Host "XATO  $n" -ForegroundColor Red; $script:fail++ } }
+foreach ($f in Get-ChildItem "$root\src\*.ps1") {
+    $er = $null; [void][Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$er)
+    Check ($er.Count -eq 0) "sintaksis $($f.Name) $($er | Select-Object -First 1)"
+}
+$w = Join-Path $env:TEMP "usta test"; Remove-Item $w -Recurse -Force -ErrorAction SilentlyContinue
+$t = "$w\USTA & sinov"; New-Item -ItemType Directory $t -Force | Out-Null; Copy-Item "$root\dist\USTA.bat" $t
+$bat = "$t\USTA.bat"
+function Run([string]$mod, [string[]]$ans, [string]$arg = '') {
+    $af = "$w\javob.txt"; Set-Content -LiteralPath $af -Value $ans -Encoding UTF8
+    # Tashqi dastur xato oqimiga yozsa, tekshiruv to'xtab qolmasin
+    $ErrorActionPreference = 'Continue'
+    $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\harness.ps1" -Bat $bat -Mod $mod -Arg $arg -AnswerFile $af 2>&1 | Out-String
+    $script:code = $LASTEXITCODE; $script:out = $o
+    if ($script:code -ne 0 -or $o -match 'CategoryInfo|FullyQualifiedErrorId') { Write-Host $o }
+}
+$env:USTA_NOUPDATE = '1'
+Run 'menu' @('0'); Check ($code -eq 0 -and $out -match 'TEZ YORDAM') 'bosh menyu'
+foreach ($m in 'internet', 'printer', 'tezkor', 'tiklash', 'quvvat', 'zaxira', 'fleshka', 'tozalash', 'dasturlar', 'himoya', 'yangi-pc', 'test', 'masofa', 'tezlash', 'fayllar') {
+    Run $m @('0'); Check ($code -eq 0 -and $out -notmatch 'FullyQualifiedErrorId') "menyu $m"
+}
+Run 'diag' @('0', '') 'Modullar'; Check ($code -eq 0 -and $out -match 'Natija:') 'qurilma tekshiruvi'
+# --- fayllar ---
+$cy = [string][char]0x0422 + [char]0x045E + [char]0x0439; $s = "$w\manba"
+New-Item -ItemType Directory "$s\$cy 1\ichki", "$s\b", "$s\AppData" -Force | Out-Null
+$b = New-Object byte[] 300000; (New-Object Random 1).NextBytes($b)
+[IO.File]::WriteAllBytes("$s\$cy 1\ichki\rasm.jpg", $b); [IO.File]::WriteAllBytes("$s\b\rasm.jpg", $b)
+[IO.File]::WriteAllText("$s\b\sayt.js", 'x'); [IO.File]::WriteAllText("$s\b\Snap1.scr", 'FLscore'); [IO.File]::WriteAllText("$s\virus.vbs", 'x')
+[IO.File]::WriteAllText("$s\b\bosh.txt", ''); [IO.File]::WriteAllText("$s\AppData\a.jpg", 'x'); [IO.File]::WriteAllText("$s\b\hujjat.txt", 'salom')
+Run 'fayllar' @('1', $s, "$w\natija", '1', '0', '', '0')
+$o = Get-ChildItem "$w\natija" -Directory | Select-Object -First 1; $z = "$($o.FullName)\Zip"
+Check ($code -eq 0 -and $out -match 'TAYYOR') 'saralash tugadi'
+Check (-not (Test-Path "$s\virus.vbs") -and (Test-Path "$s\b\sayt.js") -and (Test-Path "$s\b\Snap1.scr")) 'karantin faqat shubhalini oldi'
+Check ((Test-Path "$s\b\rasm.jpg") -and (Test-Path "$s\$cy 1\ichki\rasm.jpg")) 'asl fayllar joyida'
+$first = Get-ChildItem $z -Filter '01_Rasmlar*' | Sort-Object Name | Select-Object -First 1
+$7 = @("$env:ProgramFiles\7-Zip\7z.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($7 -and $first) { $l = & $7 l -ba -sccUTF-8 $first.FullName; Check (@($l | Where-Object { $_ -match 'rasm\.jpg' }).Count -eq 2) 'arxivda ikkala rasm bor' }
+Run 'fayllar' @('1', $s, "$w\natija", '', '0'); Check ($out -match '01_Rasmlar: tayyor') 'qayta ochilsa davom etadi'
+Run 'fayllar' @('5', $z, '', '0'); Check ($out -match 'BUTUN' -and $out -notmatch 'BUZUQ') 'arxiv tekshiruvi (butun)'
+$fs = [IO.File]::OpenWrite($first.FullName); $fs.Position = 5000; $fs.WriteByte(1); $fs.WriteByte(2); $fs.WriteByte(3); $fs.Close()
+Run 'fayllar' @('5', $z, '', '0'); Check ($out -match 'BUZUQ') 'arxiv tekshiruvi (buzuqni topadi)'
+Run 'fayllar' @('7', "$($o.FullName)\_KARANTIN", '999', '', '0'); Check (Test-Path "$s\virus.vbs") 'karantindan qaytdi'
+Run 'fayllar' @('2', $s, "$w\chiroyli", '', '0'); Check ((Test-Path "$w\chiroyli\Rasmlar\rasm.jpg") -and (Test-Path "$w\chiroyli\Rasmlar\rasm_2.jpg")) 'bittadan papkaga saralash'
+Run 'fayllar' @('8', $s, '1', '', '0'); Check (@(Get-ChildItem $s -Recurse -Filter 'rasm.jpg').Count -eq 1) 'takror topildi'
+Run 'fayllar' @('7', "$s\_TAKROR", '999', '', '0'); Check (@(Get-ChildItem $s -Recurse -Filter 'rasm.jpg').Count -eq 2) 'takror qaytdi'
+Run 'fayllar' @('6', $s, "$w\nusxa papka", '', '0'); Check (Test-Path "$w\nusxa papka\b\hujjat.txt") 'nusxalash'
+Run 'fayllar' @('3', $s, "$w\oyin", '1', '', '0'); Check (@(Get-ChildItem "$w\oyin" -Filter '*.tayyor').Count -eq 1) "o'yin arxivi"
+# --- bo'laklash 2 GB ---
+$bf = "$w\katta\film 100%.mkv"; New-Item -ItemType Directory "$w\katta" | Out-Null
+$fs = [IO.File]::Create($bf); $fs.Write($b, 0, $b.Length); $fs.SetLength(1950000000); $fs.Position = 1900000000; $fs.Write($b, 0, $b.Length); $fs.Close()
+$h = (Get-FileHash -LiteralPath $bf).Hash
+Run 'fayllar' @('4', "$w\katta", '1', '1', '', '0')
+Check ((Test-Path -LiteralPath "$bf.002") -and -not (Test-Path -LiteralPath $bf)) "bo'laklandi, asl tekshirilib o'chdi"
+cmd.exe /c "`"$bf`__BIRLASHTIRISH.bat`" < nul" | Out-Null
+if (Test-Path -LiteralPath $bf) { Check ((Get-FileHash -LiteralPath $bf).Hash -eq $h) 'birlashtirilgani asl bilan bir xil' } else { Check $false 'birlashtirish' }
+# --- launcher: haqiqiy cmd orqali, yo'lida bo'sh joy va & bor ---
+$o2 = cmd.exe /c "echo 0| `"$bat`" admin" 2>&1 | Out-String
+Check ($o2 -match 'TEZ YORDAM') 'USTA.bat ishga tushdi'
+if ($fail) { Write-Host "$fail ta xato" -ForegroundColor Red; exit 1 }
+Write-Host 'HAMMASI OK' -ForegroundColor Green; exit 0
